@@ -5,7 +5,7 @@
 // f_ref = 10 Hz. Each tile has h_+, h_x; a bar is along the stretch axis cos(psi) e_theta + sin(psi) e_phi,
 // psi = (1/2) atan2(h_x, h_+), length proportional to |h|. Yellow circle: the maximum-likelihood direction; red circle:
 // the selected direction (a click on either sphere). Right panel: the selected tile's h_+ against h_x and its whitened
-// H1, L1 model strain. Above the selected direction, faint: Hanford and Livingston, each as its two arms, with their
+// H1, L1 model strain; dashed: the H1 and L1 directions (F+, Fx) in the h_+, h_x plane. Above the selected direction, faint: Hanford and Livingston, each as its two arms, with their
 // actual orientation in the source frame at the time of the event (S1/compute_f.py, checked against bilby's F+, Fx). Data: window.gw231123_data (assets/data.js), gw231123_f (f.js), gw231123_tiles (tiles.js).
 (function () {
   "use strict";
@@ -217,6 +217,19 @@
     c.strokeStyle = "#999"; c.lineWidth = 1.5;
     c.strokeRect(LX0, LY0, LX1 - LX0, LY1 - LY0);
     c.beginPath(); c.moveTo(LX0, lm); c.lineTo(LX1, lm); c.moveTo(lc, LY0); c.lineTo(lc, LY1); c.stroke();
+    // detector lines: each detector records the projection of the curve on its direction (F+, Fx)
+    ["H1", "L1"].forEach(function (d) {
+      var F = window.gw231123_f.ant[d], k = Math.hypot(F[0], F[1]), dx = F[0] / k, dy = -F[1] / k;
+      var span = 0.5 * (LX1 - LX0) / Math.max(Math.abs(dx), Math.abs(dy));
+      c.save(); c.globalAlpha = 0.8; c.setLineDash([12, 8]);
+      c.strokeStyle = DCOL[d]; c.lineWidth = 2.5;
+      c.beginPath(); c.moveTo(lc - span * dx, lm - span * dy); c.lineTo(lc + span * dx, lm + span * dy); c.stroke();
+      c.restore();
+      c.fillStyle = DCOL[d]; c.font = "bold 20px Arial, Helvetica, sans-serif";
+      var ex = lc + 0.93 * span * dx, ey = lm + 0.93 * span * dy;
+      if ((ey > lm) === (d === "H1")) { ex = lc - 0.93 * span * dx; ey = lm - 0.93 * span * dy; }   // H1 top end, L1 bottom
+      c.fillText(d, ex + 8, ey + 6);
+    });
     c.strokeStyle = "#c8c8c8"; c.lineWidth = 2;
     c.beginPath();
     for (i = 0; i < nl; i++) { if (i === 0) c.moveTo(panel.lx(i), panel.ly(i)); else c.lineTo(panel.lx(i), panel.ly(i)); }
