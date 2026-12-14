@@ -5,7 +5,8 @@
 // f_ref = 10 Hz. Each tile has h_+, h_x; a bar is along the stretch axis cos(psi) e_theta + sin(psi) e_phi,
 // psi = (1/2) atan2(h_x, h_+), length proportional to |h|. Yellow circle: the maximum-likelihood direction; red circle:
 // the selected direction (a click on either sphere). Right panel: the selected tile's h_+ against h_x and its whitened
-// H1, L1 model strain. Data: window.gw231123_data (assets/data.js), gw231123_f (f.js), gw231123_tiles (tiles.js).
+// H1, L1 model strain. Above the selected direction, faint: Hanford and Livingston, each as its two arms, with their
+// actual orientation in the source frame at the time of the event (S1/compute_f.py, checked against bilby's F+, Fx). Data: window.gw231123_data (assets/data.js), gw231123_f (f.js), gw231123_tiles (tiles.js).
 (function () {
   "use strict";
 
@@ -26,7 +27,9 @@
   var Tx, Ty, Tz, Px, Py, Nx, Ny, Nz, XU, YU, Z, TX, TY, PX, PY, H, order;
   var VN = 0, VSU = null, VZ = null, table = null, grays = null;
   var yaw0 = 0, pitch0 = 0, yaw = 0, pitch = 0, dirty = true;
-  var sel = 0, panel = null;
+  var sel = 0, panel = null, ARMS = null;
+  var DET_L = 0.2, DET_DX = 55, DET_DY = 85;   // arm length (sphere radii); corners this far left/right of and above the point (px)
+  var DCOL = { H1: "#e03c31", L1: "#1f6fd1" }, DNAME = { H1: "Hanford", L1: "Livingston" };
 
   function b64(s) {
     var raw = atob(s), bytes = new Uint8Array(raw.length);
@@ -39,7 +42,7 @@
     n = D.nTiles;
     frames = b64(D.frames.join('').replace(/-/g, '+').replace(/_/g, '/'));
     var Fd = window.gw231123_f, T = window.gw231123_tiles;
-    FV = Fd.f; SNR = Fd.snr;
+    FV = Fd.f; SNR = Fd.snr; ARMS = Fd.arms;
     FCOL = FV.map(function (v) {
       var q = Math.round((Fd.cmap.length - 1) * Math.max(0, Math.min(1, (v - Fd.vmin) / (Fd.vmax - Fd.vmin))));
       return Fd.cmap[q];
@@ -94,6 +97,39 @@
       VSU[2 * v] = sx; VSU[2 * v + 1] = sy; VZ[v] = z2;
     }
     dirty = false;
+  }
+
+  // a 3D point of the source frame on the screen of view V: [x, y, depth]
+  function proj(V, p) {
+    var cyw = Math.cos(yaw), syw = Math.sin(yaw), cpi = Math.cos(pitch), spi = Math.sin(pitch);
+    var y1 = p[0] * syw + p[1] * cyw;
+    return [V.cx + V.r * (p[0] * cyw - p[1] * syw), V.cy - V.r * (y1 * cpi - p[2] * spi), y1 * spi + p[2] * cpi];
+  }
+  function drawDetectors(ctx, V) {
+    // corners placed on the screen above the selected direction; the arms are the 3D arm vectors seen by the camera
+    var j = sel;
+    if (Z[j] < 0) return;
+    var X0 = V.cx + V.r * XU[j], Y0 = V.cy + V.r * YU[j], O = proj(V, [0, 0, 0]);
+    ["H1", "L1"].forEach(function (d, q) {
+      var C = [X0 + (q === 0 ? -1 : 1) * DET_DX, Y0 - DET_DY];
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = DCOL[d]; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.beginPath();
+      [ARMS[d][0], null, ARMS[d][1]].forEach(function (a, i) {
+        if (a === null) { ctx.lineTo(C[0], C[1]); return; }
+        var P = proj(V, [DET_L * a[0], DET_L * a[1], DET_L * a[2]]), x = C[0] + P[0] - O[0], y = C[1] + P[1] - O[1];
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.fillStyle = DCOL[d];
+      ctx.beginPath(); ctx.arc(C[0], C[1], 5, 0, 2 * Math.PI); ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.font = "bold 18px Arial, Helvetica, sans-serif"; ctx.textAlign = "center";
+      ctx.lineWidth = 4; ctx.strokeStyle = "#fff"; ctx.strokeText(DNAME[d], C[0], C[1] - 12);
+      ctx.fillText(DNAME[d], C[0], C[1] - 12);
+      ctx.textAlign = "left";
+      ctx.globalAlpha = 1;
+    });
   }
 
   function loadFrame(f) {
@@ -228,7 +264,7 @@
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 1920, 1080);
     loadFrame(f);
-    VIEWS.forEach(function (V) { drawSphere(ctx, V, f); });
+    VIEWS.forEach(function (V) { drawSphere(ctx, V, f); drawDetectors(ctx, V); });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(panel, 0, 0);
     ctx.setTransform(2, 0, 0, 2, 0, 0);
