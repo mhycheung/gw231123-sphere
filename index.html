@@ -11,9 +11,11 @@
   .sphere-canvas.grabbing { cursor: grabbing; }
   .lab { position: absolute; pointer-events: none; }
   #title { left: 30px; top: 22px; font-size: 44px; font-weight: bold; }
-  #hint { left: 260px; top: 38px; font-size: 22px; color: #777; }
   .sph { top: 150px; width: 640px; text-align: center; }
-  #readout { left: 1370px; top: 92px; font-size: 26px; }
+  #ylab { left: 1340px; top: 815px; font-size: 22px; transform: translate(-50%, -50%) rotate(-90deg); white-space: nowrap; }
+  #player { position: absolute; left: 60px; top: 960px; width: 1220px; display: flex; align-items: center; gap: 22px; }
+  #play { font-size: 26px; width: 64px; height: 52px; border: 2px solid #000; border-radius: 10px; background: #fff; cursor: pointer; }
+  #scrub { flex: 1; height: 40px; accent-color: #d00000; cursor: pointer; }
   #f-bar { position: absolute; left: 810px; top: 830px; width: 320px; height: 22px; border: 1px solid #000; }
   #f-ticks { position: absolute; left: 810px; top: 858px; width: 320px; height: 30px; }
   #f-ticks span { position: absolute; transform: translateX(-50%); font-size: 20px; }
@@ -23,12 +25,12 @@
 <div id="stage">
   <canvas class="sphere-canvas" width="3840" height="2160"></canvas>
   <div class="lab" id="title">GW231123</div>
-  <div class="lab" id="hint">drag to turn both spheres; click a direction to select it</div>
   <div class="lab sph" style="left: 10px">strain amplitude <i>|h|</i></div>
   <div class="lab sph" style="left: 650px"><i>f</i>: share of the power recorded by H1–L1</div>
-  <div class="lab" id="readout"></div>
-  <div class="lab" style="left: 1370px; top: 600px">Hanford (whitened)</div>
-  <div class="lab" style="left: 1370px; top: 792px">Livingston (whitened)</div>
+  <div class="lab" style="left: 1440px; top: 598px">Hanford</div>
+  <div class="lab" style="left: 1440px; top: 790px">Livingston</div>
+  <div class="lab" id="ylab">whitened strain</div>
+  <div id="player"><button id="play">&#x275a;&#x275a;</button><input id="scrub" type="range" min="0" max="1" step="1" value="0"></div>
   <div class="lab" id="f-bar"></div>
   <div class="lab" id="f-ticks"></div>
 </div>

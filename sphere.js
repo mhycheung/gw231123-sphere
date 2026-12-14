@@ -20,10 +20,10 @@
   var HL_R = 24, HL_W = 4;       // circle radius and width, slide px
   var PICK_MOVE = 6, PICK_R = 24;
   var LX0 = 1430, LX1 = 1830, LY0 = 150, LY1 = 550;            // Lissajous box
-  var PX0 = 1370, PX1 = 1880;                                  // traces: horizontal extent
+  var PX0 = 1440, PX1 = 1880;                                  // traces: horizontal extent
   var ROWS = [{ ifo: "H1", k: 0, top: 640, bot: 790 }, { ifo: "L1", k: 1, top: 830, bot: 980 }];
 
-  var D, n, frames, FV, FCOL, SNR, TL, LISS, TD, DET;
+  var D, n, frames, FV, FCOL, SNR, TL, LISS, TD, DET, DSCALE;
   var Tx, Ty, Tz, Px, Py, Nx, Ny, Nz, XU, YU, Z, TX, TY, PX, PY, H, order;
   var VN = 0, VSU = null, VZ = null, table = null, grays = null;
   var yaw0 = 0, pitch0 = 0, yaw = 0, pitch = 0, dirty = true;
@@ -47,7 +47,7 @@
       var q = Math.round((Fd.cmap.length - 1) * Math.max(0, Math.min(1, (v - Fd.vmin) / (Fd.vmax - Fd.vmin))));
       return Fd.cmap[q];
     });
-    TL = T.tLiss; LISS = b64(T.liss); TD = T.tDet; DET = b64(T.det);
+    TL = T.tLiss; LISS = b64(T.liss); TD = T.tDet; DET = b64(T.det); DSCALE = T.detScale / 32767;
     function F() { return new Float32Array(n); }
     Tx = F(); Ty = F(); Tz = F(); Px = F(); Py = F(); Nx = F(); Ny = F(); Nz = F();
     XU = F(); YU = F(); Z = F(); TX = F(); TY = F(); PX = F(); PY = F(); H = F();
@@ -238,11 +238,25 @@
     c.fillText("h", LX1 - 40, lm + 34); c.font = "22px Times New Roman, serif"; c.fillText("+", LX1 - 24, lm + 40);
     c.font = "italic 30px Times New Roman, serif"; c.fillText("h", lc + 10, LY0 + 32);
     c.font = "22px Times New Roman, serif"; c.fillText("×", lc + 26, LY0 + 38);
-    // whitened model strain; one vertical scale for every tile
-    var nd = TD.length, t0 = TD[0], dt = TD[nd - 1] - t0;
+    // whitened model strain, scaled to this tile's peak over both detectors (H1 and L1 share the scale); y axis in the
+    // whitened units of the source page
+    var nd = TD.length, t0 = TD[0], dt = TD[nd - 1] - t0, dmax = 0;
+    for (i = 0; i < 2 * nd; i++) dmax = Math.max(dmax, Math.abs(DET[sel * nd * 2 + i]));
+    dmax *= DSCALE;
+    var step = Math.pow(10, Math.floor(Math.log10(dmax))), mant = dmax / step;
+    step *= mant >= 5 ? 2 : mant >= 2 ? 1 : 0.5;
     panel.xOf = function (v) { return PX0 + (PX1 - PX0) * (v - t0) / dt; };
     ROWS.forEach(function (r) {
-      var ym = 0.5 * (r.top + r.bot), ys = 0.5 * (r.bot - r.top) / 32767;
+      var ym = 0.5 * (r.top + r.bot), ys = 0.5 * (r.bot - r.top) / (1.05 * dmax / DSCALE);
+      c.strokeStyle = "#000"; c.lineWidth = 1.5; c.fillStyle = "#000"; c.font = "20px Arial, Helvetica, sans-serif";
+      c.textAlign = "right";
+      c.beginPath(); c.moveTo(PX0 - 8, r.top); c.lineTo(PX0 - 8, r.bot); c.stroke();
+      for (var v = -Math.floor(dmax / step) * step; v <= dmax + 1e-12; v += step) {
+        var yv = ym - ys * v / DSCALE;
+        c.beginPath(); c.moveTo(PX0 - 16, yv); c.lineTo(PX0 - 8, yv); c.stroke();
+        c.fillText(+v.toPrecision(3), PX0 - 20, yv + 7);
+      }
+      c.textAlign = "left";
       c.strokeStyle = "#ddd"; c.lineWidth = 1;
       c.beginPath(); c.moveTo(PX0, ym); c.lineTo(PX1, ym); c.stroke();
       c.strokeStyle = "#000"; c.lineWidth = 2.2;
@@ -264,15 +278,18 @@
     });
     c.fillText("time from peak [ms]", 0.5 * (PX0 + PX1), 1062);
     c.textAlign = "left";
-    var rd = document.getElementById("readout");
-    rd.innerHTML = (sel === D.maxL ? "max L direction: " : "selected direction: ") + "<i>f</i> = " + FV[sel].toFixed(2) +
-      ", network SNR " + SNR[sel].toFixed(1);
   }
 
-  var ctx = null, canvas = null, t0 = 0, drag = null;
+  var ctx = null, canvas = null, drag = null, cur = 0, last = 0, playing = true, scrub = false, slider = null;
   function draw(now) {
-    var f = Math.floor((now - t0) / 1000 * FPS) % (D.nFrames + HOLD);
-    f = Math.min(f, D.nFrames - 1);
+    // playback: cur in frames; it runs on through HOLD frames held at the end, then starts again
+    if (playing && !scrub) {
+      cur += Math.min(0.1, (now - last) / 1000) * FPS;
+      if (cur >= D.nFrames + HOLD) cur = 0;
+      slider.value = Math.min(cur, D.nFrames - 1);
+    }
+    last = now;
+    var f = Math.min(Math.floor(cur), D.nFrames - 1);
     if (dirty) reproject();
     ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 1920, 1080);
@@ -349,7 +366,14 @@
     var m = /[?&]sel=(\d+)/.exec(window.location.search);   // index.html?sel=<tile> opens with that tile selected
     sel = m && +m[1] < n ? +m[1] : D.maxL;
     buildPanel();
-    t0 = performance.now();
+    slider = document.getElementById("scrub");
+    slider.max = D.nFrames - 1;
+    slider.addEventListener("pointerdown", function () { scrub = true; });
+    slider.addEventListener("input", function () { cur = +slider.value; });
+    ["pointerup", "pointercancel", "change"].forEach(function (ev) { slider.addEventListener(ev, function () { scrub = false; }); });
+    var pb = document.getElementById("play");
+    pb.addEventListener("click", function () { playing = !playing; pb.textContent = playing ? "\u275a\u275a" : "\u25b6"; });
+    last = performance.now();
     requestAnimationFrame(loop);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
