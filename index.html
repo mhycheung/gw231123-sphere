@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GW231123: the waveform on the sphere of viewing directions</title>
+<style>
+  html, body { margin: 0; overflow-x: hidden; background: #fff; font-family: Arial, Helvetica, sans-serif; color: #000; }
+  #wrap { position: relative; width: 100vw; overflow: hidden; }
+  #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; font-size: 40px; overflow: hidden; }
+  .gw231123-canvas { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; cursor: grab; touch-action: none; }
+  .gw231123-canvas.gw231123-grabbing { cursor: grabbing; }
+  .gw231123-trace-label { position: absolute; left: 1310px; pointer-events: none; }
+  .gw231123-event { position: absolute; right: 50px; bottom: 30px; font-size: 90px; line-height: 1; font-weight: bold; pointer-events: none; }
+  #controls { position: absolute; left: 30px; top: 26px; font-size: 26px; }
+  #f-toggle { font: inherit; font-size: 30px; padding: 8px 26px; border: 2px solid #000; border-radius: 10px; background: #fff; cursor: pointer; }
+  #f-toggle.on { background: #000; color: #fff; }
+  #f-legend { display: none; margin-top: 14px; width: 560px; background: rgba(255,255,255,0.85); padding: 10px 14px; border-radius: 8px; }
+  #f-bar { height: 26px; border: 1px solid #000; }
+  #f-ticks { position: relative; height: 30px; }
+  #f-ticks span { position: absolute; transform: translateX(-50%); top: 2px; font-size: 22px; }
+  #f-readout { margin-top: 6px; font-size: 22px; }
+  #about { max-width: 980px; margin: 0 auto; padding: 18px 24px 40px; font-size: 16px; line-height: 1.5; }
+  #about h1 { font-size: 22px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas class="gw231123-canvas" width="3840" height="2160"></canvas>
+    <div class="gw231123-trace-label" style="top: 112px">Hanford</div>
+    <div class="gw231123-trace-label" style="top: 552px">Livingston</div>
+    <div class="gw231123-event">GW231123</div>
+    <div id="controls">
+      <button id="f-toggle">show f</button>
+      <div id="f-legend">
+        <div><i>f</i>: share of the power recorded by H1–L1</div>
+        <div id="f-bar"></div>
+        <div id="f-ticks"></div>
+        <div id="f-readout"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="about">
+  <h1>GW231123: the waveform on the sphere of viewing directions</h1>
+  <p>The sphere shows the maximum-likelihood NRSur7dq4 waveform of GW231123 (LVK GWTC-4 data release) as seen from every
+  direction around the source. The directions are in the source frame of the orbital angular momentum at 10&nbsp;Hz. Each bar
+  lies along the stretch axis of the wave seen from that direction, and its length is proportional to the strain amplitude
+  <i>|h|</i>. The gray shade also follows <i>|h|</i>. The red circle marks a selected direction; at the start it is the direction from
+  which the signal was actually seen. Drag to turn the sphere; click a bar to select it. Right: the whitened data of
+  Hanford and Livingston (gray), the credible band of the NRSur7dq4 reconstructions in the LVK data release (blue), and the waveform from the
+  maximum-likelihood direction (black). The red line is the time of the animation, played about 40 times slower than real time.</p>
+  <p><b>show f</b> colours each direction by <i>f</i> = <i>ρ</i>²(<i>ψ</i>) / [<i>ρ</i>²(<i>ψ</i>) + <i>ρ</i>²(<i>ψ</i> + π/4)]. Here <i>ρ</i>²(<i>ψ</i>) is the
+  squared optimal SNR in the H1–L1 network (20–448&nbsp;Hz) of the waveform seen from that direction, at the sample's sky
+  position and polarisation angle <i>ψ</i>. Turning the polarisation angle by π/4 swaps which polarisation a detector
+  records. So <i>f</i> is the share of the power available in that direction that the two nearly co-aligned LIGO detectors
+  record. It is 1/2 for a circularly polarised wave, and near 0 or 1 for a linearly polarised one, depending on how its
+  axis lies relative to the detectors. At the maximum-likelihood direction <i>f</i> = 0.24.</p>
+</div>
+<script src="assets/data.js"></script>
+<script src="assets/f.js"></script>
+<script>
+  (function () {
+    var F = window.gw231123_f, bar = document.getElementById("f-bar"), ticks = document.getElementById("f-ticks");
+    var stops = [];
+    for (var i = 0; i < F.cmap.length; i += 16) stops.push(F.cmap[i] + " " + (100 * i / (F.cmap.length - 1)).toFixed(1) + "%");
+    stops.push(F.cmap[F.cmap.length - 1] + " 100%");
+    bar.style.background = "linear-gradient(to right, " + stops.join(", ") + ")";
+    for (var v = F.vmin; v <= F.vmax + 1e-9; v += 0.2) {
+      var s = document.createElement("span");
+      s.style.left = (100 * (v - F.vmin) / (F.vmax - F.vmin)) + "%";
+      s.textContent = v.toFixed(1);
+      ticks.appendChild(s);
+    }
+    function fit() {
+      var k = window.innerWidth / 1920, h = Math.min(window.innerHeight, 1080 * k);
+      k = Math.min(k, h / 1080);
+      var st = document.getElementById("stage"), wr = document.getElementById("wrap");
+      st.style.transform = "translate(" + (window.innerWidth - 1920 * k) / 2 + "px,0) scale(" + k + ")";
+      wr.style.height = 1080 * k + "px";
+    }
+    window.addEventListener("resize", fit);
+    fit();
+  })();
+</script>
+<script src="sphere.js"></script>
+</body>
+</html>
