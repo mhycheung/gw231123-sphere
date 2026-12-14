@@ -5,8 +5,10 @@
 // f_ref = 10 Hz. Each tile has h_+, h_x; a bar is along the stretch axis cos(psi) e_theta + sin(psi) e_phi,
 // psi = (1/2) atan2(h_x, h_+), length proportional to |h|. Yellow circle: the maximum-likelihood direction; red circle:
 // the selected direction (a click on either sphere). Right panel: the selected tile's h_+ against h_x and its whitened
-// H1, L1 model strain; dashed: the H1 and L1 directions (F+, Fx) in the h_+, h_x plane. Above the selected direction, faint: Hanford and Livingston, each as its two arms, with their
-// actual orientation in the source frame at the time of the event (S1/compute_f.py, checked against bilby's F+, Fx). Data: window.gw231123_data (assets/data.js), gw231123_f (f.js), gw231123_tiles (tiles.js).
+// H1, L1 model strain; dashed: the H1 and L1 directions (F+, Fx) in the h_+, h_x plane. Above the selected direction, faint: Hanford and Livingston, each as its two arms.
+// The arms are fixed in the local frame (e_theta, e_phi, N) of the viewing direction: at max L that is their actual
+// orientation at the event (S1/compute_f.py, checked against bilby's F+, Fx); at another tile, the observer is moved
+// there with the same sky position and psi, as in the per-tile strain and f, so the arms move with the local frame. Data: window.gw231123_data (assets/data.js), gw231123_f (f.js), gw231123_tiles (tiles.js).
 (function () {
   "use strict";
 
@@ -42,7 +44,7 @@
     n = D.nTiles;
     frames = b64(D.frames.join('').replace(/-/g, '+').replace(/_/g, '/'));
     var Fd = window.gw231123_f, T = window.gw231123_tiles;
-    FV = Fd.f; SNR = Fd.snr; ARMS = Fd.arms;
+    FV = Fd.f; SNR = Fd.snr; ARMS = Fd.armsLocal;
     FCOL = FV.map(function (v) {
       var q = Math.round((Fd.cmap.length - 1) * Math.max(0, Math.min(1, (v - Fd.vmin) / (Fd.vmax - Fd.vmin))));
       return Fd.cmap[q];
@@ -117,7 +119,9 @@
       ctx.beginPath();
       [ARMS[d][0], null, ARMS[d][1]].forEach(function (a, i) {
         if (a === null) { ctx.lineTo(C[0], C[1]); return; }
-        var P = proj(V, [DET_L * a[0], DET_L * a[1], DET_L * a[2]]), x = C[0] + P[0] - O[0], y = C[1] + P[1] - O[1];
+        var v = [0, 0, 0], e = [[Tx[j], Ty[j], Tz[j]], [Px[j], Py[j], 0], [Nx[j], Ny[j], Nz[j]]];
+        for (var q = 0; q < 3; q++) for (var r = 0; r < 3; r++) v[r] += DET_L * a[q] * e[q][r];
+        var P = proj(V, v), x = C[0] + P[0] - O[0], y = C[1] + P[1] - O[1];
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.stroke();
